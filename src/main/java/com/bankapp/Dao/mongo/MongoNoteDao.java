@@ -3,7 +3,7 @@ package com.bankapp.Dao.mongo;
 import com.bankapp.Models.AccountNote;
 import com.bankapp.Models.NoteFilter;
 import com.bankapp.Dao.NoteDao;
-import com.bankapp.exception.DataAccessException;
+import com.bankapp.Exception.DataAccessException;
 import com.mongodb.MongoException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
