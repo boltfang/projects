@@ -12,7 +12,9 @@ import com.mongodb.client.model.Indexes;
 import com.mongodb.client.model.Sorts;
 import org.bson.Document;
 import org.bson.conversions.Bson;
+import org.bson.types.ObjectId;
 
+import java.time.Instant;
 import java.util.*;
 
 public class MongoNoteDao implements NoteDao {
@@ -33,6 +35,9 @@ public class MongoNoteDao implements NoteDao {
 
     @Override
     public AccountNote insert(AccountNote n) {
+        if (n == null) {
+            throw new IllegalArgumentException("Account Note must not be null");
+        }
         try {
             Document doc = new Document("accountId", n.accountId())
                     .append("employeeId", n.employeeId())
@@ -50,16 +55,18 @@ public class MongoNoteDao implements NoteDao {
 
     @Override 
     public List<AccountNote> findByAccount(long accountId, NoteFilter filter) {
+        NoteFilter activeFilter = filter != null ? filter : NoteFilter.none();
         List<Bson> conditions = new ArrayList<>();
         conditions.add(Filters.eq("accountId", accountId));
-        if (filter.tags() != null && !filter.tags().isEmpty()) 
-            conditions.add(tagCondition(filter.tags(), filter.matchAllTags()));
-        if (filter.employeeId() != null) 
-            conditions.add(Filters.eq("employeeId", filter.employeeId()));
-        if (filter.from() != null) 
-            conditions.add(Filters.gte("createdAt", Date.from(filter.from())));
-        if (filter.to() != null) 
-            conditions.add(Filters.lte("createdAt", Date.from(filter.to())));
+
+        if (activeFilter.tags() != null && !activeFilter.tags().isEmpty()) 
+            conditions.add(tagCondition(activeFilter.tags(), activeFilter.matchAllTags()));
+        if (activeFilter.employeeId() != null) 
+            conditions.add(Filters.eq("employeeId", activeFilter.employeeId()));
+        if (activeFilter.from() != null) 
+            conditions.add(Filters.gte("createdAt", Date.from(activeFilter.from())));
+        if (activeFilter.to() != null) 
+            conditions.add(Filters.lte("createdAt", Date.from(activeFilter.to())));
 
         return query(Filters.and(conditions));
     } 
@@ -87,6 +94,9 @@ public class MongoNoteDao implements NoteDao {
             for (Document doc : notes.find(Filters.in("tags", SUSPICIOUS, RESOLVED)).sort(Sorts.ascending("createdAt"))) {
                 long accountId = doc.getLong("accountId");
                 List<String> tags = doc.getList("tags", String.class);
+                if (tags == null) {
+                    continue;
+                }
                 if (tags.contains(RESOLVED)) {
                     accountFlags.remove(accountId);
                 } else if (tags.contains(SUSPICIOUS)) {
@@ -117,14 +127,34 @@ public class MongoNoteDao implements NoteDao {
     }
 
     private AccountNote toAccountNote(Document doc) {
-        Number tx = (Number) doc.get("transactionId");
+        if (doc == null) {
+            throw new IllegalArgumentException("Document must not be null");
+        }
+        ObjectId objectId = doc.getObjectId("_id");
+        String id = objectId != null ? objectId.toHexString() : null;
+
+        Date created = doc.getDate("createdAt");
+        Instant createdAt = created != null ? created.toInstant() : null;
+
+        List<String> tags = doc.getList("tags", String.class);
+        Long tx = toLong(doc.get("transactionId"));
+
         return new AccountNote(
-                doc.getObjectId("_id").toHexString(),
-                ((Number) doc.get("accountId")).longValue(),
-                ((Number) doc.get("employeeId")).longValue(),
+                id,
+                toLongPrimitive(doc.get("accountId")),
+                toLongPrimitive(doc.get("employeeId")),
                 doc.getString("text"),
-                doc.getList("tags", String.class),
-                doc.getDate("createdAt").toInstant(),
-                tx == null ? null : tx.longValue());
+                tags != null ? tags : List.of(),
+                createdAt,
+                tx
+        );
+    }
+
+    private Long toLong(Object value) {
+        return value instanceof Number number ? number.longValue() : null;
+    }
+
+    private long toLongPrimitive(Object value) {
+        return value instanceof Number number ? number.longValue() : 0L;
     }
 }
