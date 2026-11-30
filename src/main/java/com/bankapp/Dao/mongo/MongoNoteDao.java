@@ -35,14 +35,14 @@ public class MongoNoteDao implements NoteDao {
     public AccountNote insert(AccountNote n) {
         try {
             Document doc = new Document("accountId", n.accountId())
-                    .append("authorId", n.authorId())
+                    .append("employeeId", n.employeeId())
                     .append("text", n.text())
                     .append("tags", n.tags())
                     .append("createdAt", Date.from(n.createdAt()))
                     .append("transactionId", n.transactionId());
             notes.insertOne(doc);
             return new AccountNote(doc.getObjectId("_id").toHexString(), n.accountId(),
-                    n.authorId(), n.text(), n.tags(), n.createdAt(), n.transactionId());
+                    n.employeeId(), n.text(), n.tags(), n.createdAt(), n.transactionId());
         } catch (MongoException e) {
             throw new DataAccessException("Failed to save note", e);
         }
@@ -54,8 +54,8 @@ public class MongoNoteDao implements NoteDao {
         conditions.add(Filters.eq("accountId", accountId));
         if (filter.tags() != null && !filter.tags().isEmpty()) 
             conditions.add(tagCondition(filter.tags(), filter.matchAllTags()));
-        if (filter.authorId() != null) 
-            conditions.add(Filters.eq("authorId", filter.authorId()));
+        if (filter.employeeId() != null) 
+            conditions.add(Filters.eq("employeeId", filter.employeeId()));
         if (filter.from() != null) 
             conditions.add(Filters.gte("createdAt", Date.from(filter.from())));
         if (filter.to() != null) 
@@ -99,7 +99,7 @@ public class MongoNoteDao implements NoteDao {
             throw new DataAccessException("Failed to find accounts with open suspicious flags", e);
         }
     }
-
+    
     private Bson tagCondition(Set<String> tags, boolean matchAll) {
         return matchAll ? Filters.all("tags", tags) : Filters.in("tags", tags);
     }
@@ -121,7 +121,7 @@ public class MongoNoteDao implements NoteDao {
         return new AccountNote(
                 doc.getObjectId("_id").toHexString(),
                 ((Number) doc.get("accountId")).longValue(),
-                ((Number) doc.get("authorId")).longValue(),
+                ((Number) doc.get("employeeId")).longValue(),
                 doc.getString("text"),
                 doc.getList("tags", String.class),
                 doc.getDate("createdAt").toInstant(),
