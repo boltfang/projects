@@ -41,9 +41,9 @@ public class EmployeeService {
         String formattedText = text == null ? "" : text.trim();
 
         AccountNote note = new AccountNote(null, accountId, employeeId, formattedText, tagList, Instant.now(), transactionId);
-        noteService.addNote(note);
+        AccountNote savedNote = noteService.addNote(note);
         recordActivityLog(employeeId, ActionType.ADD_NOTE, null, accountId, "Added note with tags: " + String.join(", ", tagList));
-        return note;
+        return savedNote;
     }
 
     public List<AccountNote> viewNotesForAccount(long accountId) {
