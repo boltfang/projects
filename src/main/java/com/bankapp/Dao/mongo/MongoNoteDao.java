@@ -1,0 +1,130 @@
+package com.bankapp.Dao.mongo;
+
+import com.bankapp.Models.AccountNote;
+import com.bankapp.Models.NoteFilter;
+import com.bankapp.Dao.NoteDao;
+import com.bankapp.exception.DataAccessException;
+import com.mongodb.MongoException;
+import com.mongodb.client.MongoCollection;
+import com.mongodb.client.MongoDatabase;
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Indexes;
+import com.mongodb.client.model.Sorts;
+import org.bson.Document;
+import org.bson.conversions.Bson;
+
+import java.util.*;
+
+public class MongoNoteDao implements NoteDao {
+    private static final String SUSPICIOUS = "suspicious-activity";
+    private static final String RESOLVED = "resolved";
+
+    private final MongoCollection<Document> notes;
+
+    public MongoNoteDao(MongoDatabase db) {
+        this.notes = db.getCollection("account_notes");
+        try {
+            notes.createIndex(Indexes.ascending("tags"));
+            notes.createIndex(Indexes.compoundIndex(Indexes.ascending("accountId"), Indexes.descending("createdAt")));
+        } catch (MongoException e) {
+            throw new DataAccessException("Failed to create note indexes", e);
+        }
+    }
+
+    @Override
+    public AccountNote insert(AccountNote n) {
+        try {
+            Document doc = new Document("accountId", n.accountId())
+                    .append("authorId", n.authorId())
+                    .append("text", n.text())
+                    .append("tags", n.tags())
+                    .append("createdAt", Date.from(n.createdAt()))
+                    .append("transactionId", n.transactionId());
+            notes.insertOne(doc);
+            return new AccountNote(doc.getObjectId("_id").toHexString(), n.accountId(),
+                    n.authorId(), n.text(), n.tags(), n.createdAt(), n.transactionId());
+        } catch (MongoException e) {
+            throw new DataAccessException("Failed to save note", e);
+        }
+    }
+
+    @Override 
+    public List<AccountNote> findByAccount(long accountId, NoteFilter filter) {
+        List<Bson> conditions = new ArrayList<>();
+        conditions.add(Filters.eq("accountId", accountId));
+        if (filter.tags() != null && !filter.tags().isEmpty()) 
+            conditions.add(tagCondition(filter.tags(), filter.matchAllTags()));
+        if (filter.authorId() != null) 
+            conditions.add(Filters.eq("authorId", filter.authorId()));
+        if (filter.from() != null) 
+            conditions.add(Filters.gte("createdAt", Date.from(filter.from())));
+        if (filter.to() != null) 
+            conditions.add(Filters.lte("createdAt", Date.from(filter.to())));
+
+        return query(Filters.and(conditions));
+    } 
+
+    @Override
+    public List<AccountNote> findByTags(Set<String> tags, boolean matchAll, Long accountId) {
+        Bson filter = tagCondition(tags, matchAll);
+        if (accountId != null) filter = Filters.and(filter, Filters.eq("accountId", accountId));
+        return query(filter);
+    }
+
+    @Override
+    public Set<String> findDistinctTags() {
+        try {
+            return notes.distinct("tags", String.class).into(new HashSet<>());
+        } catch (MongoException e) {
+            throw new DataAccessException("Failed to find all tags", e);
+        }
+    }
+
+    @Override
+    public List<Long> findAccountsWithOpenSuspiciousFlags() {
+        try {
+            Set<Long> accountFlags = new TreeSet<>();
+            for (Document doc : notes.find(Filters.in("tags", SUSPICIOUS, RESOLVED)).sort(Sorts.ascending("createdAt"))) {
+                long accountId = doc.getLong("accountId");
+                List<String> tags = doc.getList("tags", String.class);
+                if (tags.contains(RESOLVED)) {
+                    accountFlags.remove(accountId);
+                } else if (tags.contains(SUSPICIOUS)) {
+                    accountFlags.add(accountId);
+                }
+            }
+            
+            return new ArrayList<>(accountFlags);
+        } catch (MongoException e) {
+            throw new DataAccessException("Failed to find accounts with open suspicious flags", e);
+        }
+    }
+
+    private Bson tagCondition(Set<String> tags, boolean matchAll) {
+        return matchAll ? Filters.all("tags", tags) : Filters.in("tags", tags);
+    }
+
+    private List<AccountNote> query(Bson filter) {
+        try {
+            List<AccountNote> result = new ArrayList<>();
+            for (Document doc : notes.find(filter).sort(Sorts.descending("createdAt"))) {
+                result.add(toAccountNote(doc));
+            }
+            return result;
+        } catch (MongoException e) {
+            throw new DataAccessException("Failed to query notes", e);
+        }
+    }
+
+    private AccountNote toAccountNote(Document doc) {
+        Number tx = (Number) doc.get("transactionId");
+        return new AccountNote(
+                doc.getObjectId("_id").toHexString(),
+                ((Number) doc.get("accountId")).longValue(),
+                ((Number) doc.get("authorId")).longValue(),
+                doc.getString("text"),
+                doc.getList("tags", String.class),
+                doc.getDate("createdAt").toInstant(),
+                tx == null ? null : tx.longValue());
+    }
+}
