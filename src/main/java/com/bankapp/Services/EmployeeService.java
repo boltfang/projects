@@ -1,6 +1,9 @@
 package com.bankapp.Services;
 
 import com.bankapp.Models.AccountNote;
+import com.bankapp.Models.ActionType;
+import com.bankapp.Models.ActivityLog;
+import com.bankapp.Models.LogFilter;
 import com.bankapp.Models.NoteFilter;
 
 import java.time.Instant;
@@ -20,9 +23,11 @@ public class EmployeeService {
         );
     private static final String SUSPICIOUS_FLAG = "suspicious-activity";
     private final NoteService noteService;
+    private final ActivityLogService logService;
 
-    public EmployeeService(NoteService noteService) {
+    public EmployeeService(NoteService noteService, ActivityLogService logService) {
         this.noteService = noteService;
+        this.logService = logService;
     }
 
     public AccountNote addNote(long accountId, long employeeId, String text, List<String> tags, Long transactionId, boolean suspicious) {
@@ -36,7 +41,9 @@ public class EmployeeService {
         String formattedText = text == null ? "" : text.trim();
 
         AccountNote note = new AccountNote(null, accountId, employeeId, formattedText, tagList, Instant.now(), transactionId);
-        return noteService.addNote(note);
+        noteService.addNote(note);
+        recordActivityLog(employeeId, ActionType.ADD_NOTE, null, accountId, "Added note with tags: " + String.join(", ", tagList));
+        return note;
     }
 
     public List<AccountNote> viewNotesForAccount(long accountId) {
@@ -65,6 +72,22 @@ public class EmployeeService {
 
     public Set<String> findDistinctTags() {
         return noteService.findDistinctTags();
+    }
+
+    public List<ActivityLog> viewLogsForAccount(long accountId) {
+        return logService.viewLogsForAccount(accountId);
+    }
+
+    public List<ActivityLog> filterLogs(LogFilter filter) {
+        return logService.filterLogs(filter);
+    }
+
+    private void recordActivityLog(long employeeId, ActionType action, Long customerId, Long accountId, String details) {
+        try {
+            logService.recordActivity(employeeId, action, customerId, accountId, details);
+        } catch (RuntimeException e) {
+            System.err.println("Failed to record activity log (" + action + "): " + e.getMessage());
+        }
     }
 
     private List<String> normalizeTags(List<String> tags) {
