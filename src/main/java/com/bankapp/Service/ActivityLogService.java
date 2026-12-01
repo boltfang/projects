@@ -1,4 +1,4 @@
-package com.bankapp.Services;
+package com.bankapp.Service;
 
 import com.bankapp.Dao.ActivityLogDao;
 import com.bankapp.Models.ActionType;
