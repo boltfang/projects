@@ -1,4 +1,4 @@
-package Util;
+package com.bankapp.Config;
 
 import java.io.IOException;
 import java.io.InputStream;

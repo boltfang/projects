@@ -1,4 +1,4 @@
-package com.bankapp.Services;
+package com.bankapp.Service;
 
 import DAO.EmployeeDAO;
 import Models.Employee;
