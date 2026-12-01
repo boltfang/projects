@@ -1,4 +1,4 @@
-package com.bankapp.Services;
+package com.bankapp.Service;
 
 import com.bankapp.Models.AccountNote;
 import com.bankapp.Models.ActionType;
