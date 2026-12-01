@@ -1,25 +1,47 @@
 package com.bankapp;
 
+import com.bankapp.Config.ConnectionUtil;
 import com.bankapp.Config.MongoConfig;
-import com.bankapp.Services.ActivityLogService;
-import com.bankapp.Services.EmployeeService;
-import com.bankapp.Services.NoteService;
+import com.bankapp.Service.ActivityLogService;
+import com.bankapp.Service.EmployeeService;
+import com.bankapp.Service.NoteService;
+import DAO.EmployeeDAO;
+import DAO.impl.EmployeeDAOImpl;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.Properties;
 
 public class Main {
     public static void main(String[] args) {
-        Properties props = MongoConfig.loadProperties("application.properties");
+        Properties mongoProps = MongoConfig.loadProperties("src/main/resources/application.properties");
+        EmployeeDAO employeeDao = new EmployeeDAOImpl();
 
-        try (MongoConfig mongoConfig = new MongoConfig(props)) {
+        verifyPostgresConnection();
+
+        try (MongoConfig mongoConfig = new MongoConfig(mongoProps)) {
             NoteService noteService = mongoConfig.noteService();
             ActivityLogService activityLogService = mongoConfig.activityLogService();
-            EmployeeService employeeService = mongoConfig.employeeService();
+            EmployeeService employeeService = new EmployeeService(employeeDao, noteService, activityLogService);
 
             runApp(employeeService, noteService, activityLogService);
         }
     }
 
-    private static void runApp(EmployeeService employeeService, NoteService noteService, ActivityLogService activityLogService) {
+    private static void verifyPostgresConnection() {
+        try (Connection conn = ConnectionUtil.getConnection()) {
+            if (conn == null || conn.isClosed()) {
+                throw new IllegalStateException("PostgreSQL connection could not be opened.");
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to connect to PostgreSQL.", e);
+        }
+    }
+
+    private static void runApp(
+            EmployeeService employeeService,
+            NoteService noteService,
+            ActivityLogService activityLogService
+    ) {
     }
 }

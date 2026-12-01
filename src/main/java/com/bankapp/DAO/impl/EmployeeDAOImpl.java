@@ -2,7 +2,7 @@ package DAO.impl;
 
 import DAO.EmployeeDAO;
 import Models.Employee;
-import Util.ConnectionUtil;
+import com.bankapp.Config.ConnectionUtil;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

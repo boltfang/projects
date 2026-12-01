@@ -12,13 +12,13 @@ public class ConnectionUtil {
     public static Connection getConnection() throws SQLException {
         Properties props = new Properties();
 
-        try (InputStream input = ConnectionUtil.class.getClassLoader().getResourceAsStream("db.properties")) {
+        try (InputStream input = ConnectionUtil.class.getClassLoader().getResourceAsStream("application.properties")) {
             if (input == null) {
-                throw new RuntimeException("Unable to find db.properties");
+                throw new RuntimeException("Unable to find application.properties");
             }
             props.load(input);
         } catch (IOException e) {
-            throw new RuntimeException("Failed to load db.properties", e);
+            throw new RuntimeException("Failed to load application.properties", e);
         }
 
         String url = props.getProperty("db.url");
@@ -28,4 +28,3 @@ public class ConnectionUtil {
         return DriverManager.getConnection(url, user, password);
     }
 }
-
