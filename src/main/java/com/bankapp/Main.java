@@ -551,7 +551,14 @@ public class Main {
 
                         System.out.print("Action type (e.g. FREEZE_ACCOUNT, UNFREEZE_ACCOUNT, WIRE_TRANSFER, ADD_NOTE, or blank for any): ");
                         String actionInput = scanner.nextLine().trim();
-                        ActionType action = actionInput.isEmpty() ? null : ActionType.valueOf(actionInput.toUpperCase());
+                        ActionType action = null;
+                        if (!actionInput.isEmpty()) {
+                            String normalizedAction = actionInput
+                                    .trim()
+                                    .toUpperCase()
+                                    .replaceAll("[\\s-]+", "_");
+                            action = ActionType.valueOf(normalizedAction);
+                        }
 
                         System.out.print("Account ID (blank for any): ");
                         String acctInput = scanner.nextLine().trim();
