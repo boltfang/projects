@@ -7,6 +7,8 @@ import com.bankapp.Models.ActionType;
 import com.bankapp.Models.ActivityLog;
 import com.bankapp.Models.LogFilter;
 import com.bankapp.Models.NoteFilter;
+import com.bankapp.Config.PasswordUtil;
+import com.bankapp.Models.ActionType;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -60,18 +62,25 @@ public class EmployeeService {
         if (employee.getPassword() == null || employee.getPassword().length() < 8) {
             throw new IllegalArgumentException("Password must contain at least 8 characters");
         }
+        employee.setPassword(PasswordUtil.hashPassword(employee.getPassword()));
         employeeDAO.registerEmployee(employee);
     }
 
-    public Employee loginEmployee(String email) {
+    public Employee loginEmployee(String email, String password) {
         requireEmployeeDao();
         if (email == null || email.trim().isEmpty()) {
             throw new IllegalArgumentException("Email is required");
         }
+        if (password == null || password.isEmpty()) {
+            throw new IllegalArgumentException("Password is required");
+        }
 
-        Employee employee = employeeDAO.loginEmployee(email);
-        if (employee == null) {
-            throw new IllegalArgumentException("Employee not found");
+        Employee employee = employeeDAO.loginEmployee(email.trim());
+        if (employee == null || !PasswordUtil.verifyPassword(password, employee.getPassword())) {
+            throw new IllegalArgumentException("Invalid email or password");
+        }
+        if (employee.getRole() == null || !employee.getRole().equalsIgnoreCase("EMPLOYEE")) {
+            throw new SecurityException("Access denied: employee role required.");
         }
         return employee;
     }
@@ -104,6 +113,18 @@ public class EmployeeService {
             Long transactionId,
             boolean suspicious
     ) {
+        return addNote(accountId, employeeId, text, tags, transactionId, suspicious, ActionType.ADD_NOTE);
+    }
+
+    public AccountNote addNote(
+            long accountId,
+            long employeeId,
+            String text,
+            List<String> tags,
+            Long transactionId,
+            boolean suspicious,
+            ActionType action
+    ) {
         List<String> tagList = new ArrayList<>(normalizeTags(tags));
         if (suspicious && !tagList.contains(SUSPICIOUS_FLAG)) {
             tagList.add(SUSPICIOUS_FLAG);
@@ -123,9 +144,11 @@ public class EmployeeService {
                 transactionId
         );
         AccountNote savedNote = noteService.addNote(note);
+
+        ActionType logAction = action != null ? action : ActionType.ADD_NOTE;
         recordActivityLog(
                 employeeId,
-                ActionType.ADD_NOTE,
+                logAction,
                 null,
                 accountId,
                 "Added note with tags: " + String.join(", ", tagList)
