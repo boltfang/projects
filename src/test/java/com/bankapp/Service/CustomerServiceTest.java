@@ -125,23 +125,32 @@ class CustomerServiceTest {
     // LOGIN CUSTOMER TESTS
 
     @Test
-    void loginCustomer_validEmail_returnsCustomer() {
+    void loginCustomer_validEmailAndPassword_returnsCustomer() {
+        String rawPassword = "password123";
         Customer customer = mock(Customer.class);
+        when(customer.getPassword()).thenReturn(com.bankapp.Config.PasswordUtil.hashPassword(rawPassword));
+        when(customerDAO.loginCustomer("john@email.com")).thenReturn(customer);
 
-        when(customerDAO.loginCustomer("john@email.com"))
-                .thenReturn(customer);
-
-        Customer result =
-                customerService.loginCustomer("john@email.com");
+        Customer result = customerService.loginCustomer("john@email.com", rawPassword);
 
         assertNotNull(result);
         assertEquals(customer, result);
     }
 
     @Test
+    void loginCustomer_wrongPassword_throwsException() {
+        Customer customer = mock(Customer.class);
+        when(customer.getPassword()).thenReturn(com.bankapp.Config.PasswordUtil.hashPassword("password123"));
+        when(customerDAO.loginCustomer("john@email.com")).thenReturn(customer);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> customerService.loginCustomer("john@email.com", "wrongpassword"));
+    }
+
+    @Test
     void loginCustomer_nullEmail_throwsException() {
         assertThrows(IllegalArgumentException.class,
-                () -> customerService.loginCustomer(null));
+                () -> customerService.loginCustomer(null, "password123"));
 
         verifyNoInteractions(customerDAO);
     }
@@ -149,18 +158,27 @@ class CustomerServiceTest {
     @Test
     void loginCustomer_emptyEmail_throwsException() {
         assertThrows(IllegalArgumentException.class,
-                () -> customerService.loginCustomer(" "));
+                () -> customerService.loginCustomer(" ", "password123"));
+
+        verifyNoInteractions(customerDAO);
+    }
+
+    @Test
+    void loginCustomer_nullOrBlankPassword_throwsException() {
+        assertThrows(IllegalArgumentException.class,
+                () -> customerService.loginCustomer("john@email.com", null));
+        assertThrows(IllegalArgumentException.class,
+                () -> customerService.loginCustomer("john@email.com", ""));
 
         verifyNoInteractions(customerDAO);
     }
 
     @Test
     void loginCustomer_customerNotFound_throwsException() {
-        when(customerDAO.loginCustomer("unknown@email.com"))
-                .thenReturn(null);
+        when(customerDAO.loginCustomer("unknown@email.com")).thenReturn(null);
 
         assertThrows(IllegalArgumentException.class,
-                () -> customerService.loginCustomer("unknown@email.com"));
+                () -> customerService.loginCustomer("unknown@email.com", "password123"));
     }
 
     // GET CUSTOMER BY ID TESTS

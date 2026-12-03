@@ -1,5 +1,10 @@
 package Service;
 
+import com.bankapp.Config.PasswordUtil;
+import com.bankapp.Service.ActivityLogService;
+import com.bankapp.Service.EmployeeService;
+import com.bankapp.Service.NoteService;
+
 import DAO.EmployeeDAO;
 import Models.Employee;
 
@@ -16,12 +21,16 @@ import static org.mockito.Mockito.*;
 class EmployeeServiceTest {
 
     private EmployeeDAO employeeDAO;
+    private NoteService noteService;
+    private ActivityLogService activityLogService;
     private EmployeeService employeeService;
 
     @BeforeEach
     void setUp() {
         employeeDAO = mock(EmployeeDAO.class);
-        employeeService = new EmployeeService(employeeDAO);
+        noteService = mock(NoteService.class);
+        activityLogService = mock(ActivityLogService.class);
+        employeeService = new EmployeeService(employeeDAO, noteService, activityLogService);
     }
 
     // REGISTER EMPLOYEE TESTS
@@ -122,23 +131,53 @@ class EmployeeServiceTest {
     // LOGIN EMPLOYEE TESTS
 
     @Test
-    void loginEmployee_validEmail_returnsEmployee() {
+    void loginEmployee_validEmailAndPassword_returnsEmployee() {
+        String rawPassword = "password123";
         Employee employee = mock(Employee.class);
 
+        when(employee.getPassword()).thenReturn(PasswordUtil.hashPassword(rawPassword));
+        when(employee.getRole()).thenReturn("EMPLOYEE");
         when(employeeDAO.loginEmployee("john@email.com"))
                 .thenReturn(employee);
 
         Employee result =
-                employeeService.loginEmployee("john@email.com");
+                employeeService.loginEmployee("john@email.com", rawPassword);
 
         assertNotNull(result);
         assertEquals(employee, result);
     }
 
     @Test
+    void loginEmployee_wrongPassword_throwsException() {
+        Employee employee = mock(Employee.class);
+
+        when(employee.getPassword()).thenReturn(PasswordUtil.hashPassword("password123"));
+        when(employee.getRole()).thenReturn("EMPLOYEE");
+        when(employeeDAO.loginEmployee("john@email.com"))
+                .thenReturn(employee);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> employeeService.loginEmployee("john@email.com", "wrongpassword"));
+    }
+
+    @Test
+    void loginEmployee_nonEmployeeRole_throwsSecurityException() {
+        String rawPassword = "password123";
+        Employee employee = mock(Employee.class);
+
+        when(employee.getPassword()).thenReturn(PasswordUtil.hashPassword(rawPassword));
+        when(employee.getRole()).thenReturn("CUSTOMER");
+        when(employeeDAO.loginEmployee("john@email.com"))
+                .thenReturn(employee);
+
+        assertThrows(SecurityException.class,
+                () -> employeeService.loginEmployee("john@email.com", rawPassword));
+    }
+
+    @Test
     void loginEmployee_nullEmail_throwsException() {
         assertThrows(IllegalArgumentException.class,
-                () -> employeeService.loginEmployee(null));
+                () -> employeeService.loginEmployee(null, "password123"));
 
         verifyNoInteractions(employeeDAO);
     }
@@ -146,7 +185,7 @@ class EmployeeServiceTest {
     @Test
     void loginEmployee_emptyEmail_throwsException() {
         assertThrows(IllegalArgumentException.class,
-                () -> employeeService.loginEmployee(" "));
+                () -> employeeService.loginEmployee(" ", "password123"));
 
         verifyNoInteractions(employeeDAO);
     }
@@ -157,7 +196,7 @@ class EmployeeServiceTest {
                 .thenReturn(null);
 
         assertThrows(IllegalArgumentException.class,
-                () -> employeeService.loginEmployee("unknown@email.com"));
+                () -> employeeService.loginEmployee("unknown@email.com", "password123"));
     }
 
     // GET EMPLOYEE BY ID TESTS
