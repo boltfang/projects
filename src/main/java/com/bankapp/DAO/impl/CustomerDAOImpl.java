@@ -2,7 +2,7 @@ package DAO.impl;
 
 import DAO.CustomerDAO;
 import Models.Customer;
-import Util.ConnectionUtil;
+import com.bankapp.Config.ConnectionUtil;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

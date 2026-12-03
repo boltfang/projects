@@ -2,6 +2,7 @@ package Service;
 
 import DAO.CustomerDAO;
 import Models.Customer;
+import com.bankapp.Config.PasswordUtil;
 import java.util.List;
 
 public class CustomerService {
@@ -26,23 +27,22 @@ public class CustomerService {
             throw new IllegalArgumentException("Invalid email address");
         }
         if (customer.getPassword() == null || customer.getPassword().length() < 8) {
-            throw new IllegalArgumentException(
-                    "Password must contain at least 8 characters"
-            );
+            throw new IllegalArgumentException("Password must contain at least 8 characters");
         }
+        customer.setPassword(PasswordUtil.hashPassword(customer.getPassword()));
         customerDAO.registerCustomer(customer);
     }
 
-    public Customer loginCustomer(String email) {
+    public Customer loginCustomer(String email, String password) {
         if (email == null || email.trim().isEmpty()) {
             throw new IllegalArgumentException("Email is required");
         }
-        Customer customer = customerDAO.loginCustomer(email);
-
-        if (customer == null) {
-            throw new IllegalArgumentException(
-                    "Customer not found"
-            );
+        if (password == null || password.isEmpty()) {
+            throw new IllegalArgumentException("Password is required");
+        }
+        Customer customer = customerDAO.loginCustomer(email.trim());
+        if (customer == null || !PasswordUtil.verifyPassword(password, customer.getPassword())) {
+            throw new IllegalArgumentException("Invalid email or password");
         }
         return customer;
     }

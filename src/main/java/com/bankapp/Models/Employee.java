@@ -8,13 +8,19 @@ public class Employee {
     private String password;
     private String role;
 
-    public Employee(int employeeId, String firstName, String lastName, String email, String role) {
+    public Employee(int employeeId, String firstName, String lastName, String email, String password) {
         this.employeeId = employeeId;
         this.firstName = firstName;
         this.lastName = lastName;
         this.email = email;
+        this.password = password;
+        this.role = "EMPLOYEE";
+    }
+
+    public void setRole(String role) {
         this.role = role;
     }
+
     public int getEmployeeId() {
         return employeeId;
     }
