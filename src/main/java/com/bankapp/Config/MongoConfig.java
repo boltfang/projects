@@ -18,6 +18,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
+/**
+ * Manages MongoDB client lifecycle, database handle, DAO instances, and note/audit service wiring.
+ * Implements AutoCloseable so callers can close the underlying MongoClient cleanly.
+ */
 public class MongoConfig implements AutoCloseable {
     private final MongoClient mongoClient;
     private final MongoDatabase database;
@@ -27,6 +31,13 @@ public class MongoConfig implements AutoCloseable {
     private final ActivityLogService activityLogService;
     private final EmployeeService employeeService;
 
+    /**
+     * Initializes the MongoDB client, database, DAOs, and service dependencies from
+     * environment variables first and fallback properties second.
+     *
+     * @param props optional fallback properties containing mongo.uri and mongo.database
+     * @throws IllegalStateException if neither environment variables nor properties provide a URI or database name
+     */
     public MongoConfig(Properties props) {
         Properties safeProps = props != null ? props : new Properties();
 
@@ -51,6 +62,13 @@ public class MongoConfig implements AutoCloseable {
         this.employeeService = new EmployeeService(this.noteService, this.activityLogService);
     }
 
+    /**
+     * Loads key-value properties from a file path if the path is non-blank and exists on disk.
+     *
+     * @param path path to the properties file
+     * @return loaded Properties instance, or an empty Properties instance if the path is blank or missing
+     * @throws UncheckedIOException if reading the existing properties file fails
+     */
     public static Properties loadProperties(String path) {
         Properties props = new Properties();
         if (path == null || path.isBlank()) {

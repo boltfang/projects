@@ -8,14 +8,29 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Service layer for validating and querying employee account notes and suspicious-flag
+ * indicators backed by {NoteDao}.
+ */
 public class NoteService {
     private final NoteDao noteDao;
 
+    /**
+     * Creates a {NoteService} backed by the given DAO.
+     *
+     * @param noteDao data access object used to persist and query account notes
+     */
     public NoteService(NoteDao noteDao) {
         this.noteDao = noteDao;
     }
 
-    // US-27: As a bank employee, I want to add a text note to an account so that other employees know about relevant interactions or concerns.
+    /**
+     * Validates and inserts a new account note (US-27).
+     *
+     * @param note account note to persist
+     * @return the saved {AccountNote}
+     * @throws IllegalArgumentException if {note} is null, IDs are not positive, or text is blank
+     */
     public AccountNote addNote(AccountNote note) {
         if (note == null) {
             throw new IllegalArgumentException("Note must be provided");
@@ -32,8 +47,14 @@ public class NoteService {
 
         return noteDao.insert(note);
     }
-    
-    // US-30: As a bank employee, I want to view all notes on an account, newest first, so that I understand its history before taking action
+
+    /**
+     * Retrieves all notes on an account ordered newest first (US-30).
+     *
+     * @param accountId target bank account ID (must be greater than 0)
+     * @return list of {AccountNote} entries for the account
+     * @throws IllegalArgumentException if {accountId} is less than or equal to 0
+     */
     public List<AccountNote> viewNotesForAccount(long accountId) {
         if (accountId <= 0) {
             throw new IllegalArgumentException("Account ID must be provided and greater than 0");
@@ -41,7 +62,15 @@ public class NoteService {
         return noteDao.findByAccount(accountId, NoteFilter.none());
     }
 
-    // US-31: As a bank employee, I want to filter notes by tag, author, or date range so that I can find specific notes quickly.
+    /**
+     * Filters notes on an account by tag, author employee ID, or date range (US-31).
+     *
+     * @param accountId target bank account ID (must be greater than 0)
+     * @param filter    optional filter criteria; defaults to {NoteFilter#none()} when null
+     * @return matching {AccountNote} entries for the account
+     * @throws IllegalArgumentException if {accountId} is invalid, {filter.employeeId()} is not positive,
+     *                                  or {filter.from()} is after {filter.to()}
+     */
     public List<AccountNote> filterNotes(long accountId, NoteFilter filter) {
         if (accountId <= 0) {
             throw new IllegalArgumentException("Account ID must be provided and greater than 0");
@@ -59,7 +88,15 @@ public class NoteService {
         return noteDao.findByAccount(accountId, filter);
     }
 
-    // US-34: As a bank employee, I want to search notes by one or more tags, on a single account or across all accounts, so that I can find related notes (e.g., every note tagged fraud-review).
+    /**
+     * Searches notes by one or more tags on a single account or across all accounts (US-34).
+     *
+     * @param tags      list of tags to search for (must contain at least one non-blank tag)
+     * @param matchAll  {true} to match all provided tags; {false} to match any tag
+     * @param accountId optional account ID to restrict results to a single account, or {null} for all accounts
+     * @return matching {AccountNote} entries
+     * @throws IllegalArgumentException if {accountId} is not positive or no non-blank tags are provided
+     */
     public List<AccountNote> searchNotesByTags(List<String> tags, boolean matchAll, Long accountId) {
         if (accountId != null && accountId <= 0) {
             throw new IllegalArgumentException("Account ID must be greater than 0");
@@ -80,10 +117,20 @@ public class NoteService {
         return noteDao.findByTags(tagSet, matchAll, accountId);
     }
 
+    /**
+     * Retrieves bank account IDs that currently have open suspicious-activity flags.
+     *
+     * @return list of account IDs with open suspicious flags
+     */
     public List<Long> getAccountsWithOpenSuspiciousFlags() {
         return noteDao.findAccountsWithOpenSuspiciousFlags();
     }
 
+    /**
+     * Retrieves all distinct tags recorded across stored notes.
+     *
+     * @return set of distinct tag names
+     */
     public Set<String> findDistinctTags() {
         return noteDao.findDistinctTags();
     }

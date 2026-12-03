@@ -7,8 +7,19 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 
+/**
+ * Utility class for opening JDBC database connections from classpath configuration properties.
+ */
 public class ConnectionUtil {
 
+    /**
+     * Loads database connection settings from application.properties on the classpath
+     * and opens a new SQL Connection via DriverManager.
+     *
+     * @return an open SQL Connection configured with db.url, db.user, and db.password
+     * @throws SQLException if a database access error occurs or the URL is invalid
+     * @throws RuntimeException if application.properties is missing or cannot be read
+     */
     public static Connection getConnection() throws SQLException {
         Properties props = new Properties();
 

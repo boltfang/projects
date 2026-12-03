@@ -8,7 +8,6 @@ import com.bankapp.Models.ActivityLog;
 import com.bankapp.Models.LogFilter;
 import com.bankapp.Models.NoteFilter;
 import com.bankapp.Config.PasswordUtil;
-import com.bankapp.Models.ActionType;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -17,7 +16,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Coordinates employee authentication and directory operations in PostgreSQL with
+ * account notes and audit activity logging in MongoDB.
+ */
 public class EmployeeService {
+    /** Default recommended tags for classifying account notes. */
     public static final List<String> SUGGESTED_TAGS = List.of(
             "general",
             "wire-transfer",
@@ -33,10 +37,25 @@ public class EmployeeService {
     private final NoteService noteService;
     private final ActivityLogService logService;
 
+    /**
+     * Creates an {EmployeeService} without an {EmployeeDAO} for note and log operations.
+     *
+     * @param noteService  service handling account notes in MongoDB
+     * @param logService   service handling employee audit activity logs in MongoDB
+     * @throws NullPointerException if {noteService} or {logService} is null
+     */
     public EmployeeService(NoteService noteService, ActivityLogService logService) {
         this(null, noteService, logService);
     }
 
+    /**
+     * Creates an {EmployeeService} with full PostgreSQL directory and MongoDB note/log support.
+     *
+     * @param employeeDAO  optional DAO for PostgreSQL employee persistence
+     * @param noteService  service handling account notes in MongoDB
+     * @param logService   service handling employee audit activity logs in MongoDB
+     * @throws NullPointerException if {noteService} or {logService} is null
+     */
     public EmployeeService(EmployeeDAO employeeDAO, NoteService noteService, ActivityLogService logService) {
         this.employeeDAO = employeeDAO;
         this.noteService = Objects.requireNonNull(noteService, "NoteService cannot be null");
@@ -45,6 +64,14 @@ public class EmployeeService {
 
     // --- Employee Authentication & Directory (Postgres / EmployeeDAO) ---
 
+    /**
+     * Validates employee registration details, hashes the password via {PasswordUtil},
+     * and persists the new employee record.
+     *
+     * @param employee employee entity to register
+     * @throws IllegalStateException    if {employeeDAO} is not configured
+     * @throws IllegalArgumentException if {employee} is null or any required field is invalid
+     */
     public void registerEmployee(Employee employee) {
         requireEmployeeDao();
         if (employee == null) {
@@ -66,6 +93,17 @@ public class EmployeeService {
         employeeDAO.registerEmployee(employee);
     }
 
+    /**
+     * Authenticates an employee by email and password, verifying PBKDF2 hash credentials
+     * and enforcing the {EMPLOYEE} role.
+     *
+     * @param email    employee email address (trimmed before lookup)
+     * @param password plaintext password to verify
+     * @return authenticated {Employee} record
+     * @throws IllegalStateException    if {employeeDAO} is not configured
+     * @throws IllegalArgumentException if email/password are missing or credentials are invalid
+     * @throws SecurityException        if the account does not have the {EMPLOYEE} role
+     */
     public Employee loginEmployee(String email, String password) {
         requireEmployeeDao();
         if (email == null || email.trim().isEmpty()) {
@@ -85,6 +123,14 @@ public class EmployeeService {
         return employee;
     }
 
+    /**
+     * Retrieves an employee record by ID.
+     *
+     * @param employeeId employee identifier (must be greater than 0)
+     * @return matching {Employee}
+     * @throws IllegalStateException    if {employeeDAO} is not configured
+     * @throws IllegalArgumentException if {employeeId} is invalid or no employee is found
+     */
     public Employee getEmployeeById(int employeeId) {
         requireEmployeeDao();
         if (employeeId <= 0) {
@@ -98,6 +144,12 @@ public class EmployeeService {
         return employee;
     }
 
+    /**
+     * Retrieves all employee records from the directory.
+     *
+     * @return list of all {Employee} records
+     * @throws IllegalStateException if {employeeDAO} is not configured
+     */
     public List<Employee> getAllEmployees() {
         requireEmployeeDao();
         return employeeDAO.getAllEmployees();
@@ -105,6 +157,18 @@ public class EmployeeService {
 
     // --- Account Notes & Activity Logs (MongoDB) ---
 
+    /**
+     * Adds a note to an account using {ActionType#ADD_NOTE} for audit logging.
+     *
+     * @param accountId     target bank account ID
+     * @param employeeId    author employee ID
+     * @param text          note body text
+     * @param tags          raw tags to normalize and attach (must yield at least one tag)
+     * @param transactionId optional related transaction ID
+     * @param suspicious    whether to flag the note with {suspicious-activity}
+     * @return the saved {AccountNote}
+     * @throws IllegalArgumentException if no valid tags remain after normalization
+     */
     public AccountNote addNote(
             long accountId,
             long employeeId,
@@ -116,6 +180,19 @@ public class EmployeeService {
         return addNote(accountId, employeeId, text, tags, transactionId, suspicious, ActionType.ADD_NOTE);
     }
 
+    /**
+     * Normalizes tags, saves an {AccountNote} in MongoDB, and records an audit log entry.
+     *
+     * @param accountId     target bank account ID
+     * @param employeeId    author employee ID
+     * @param text          note body text
+     * @param tags          raw tags to normalize and attach (must yield at least one tag)
+     * @param transactionId optional related transaction ID
+     * @param suspicious    whether to ensure {suspicious-activity} is included in tags
+     * @param action        audited {ActionType} to record (defaults to {ActionType#ADD_NOTE} if null)
+     * @return the saved {AccountNote}
+     * @throws IllegalArgumentException if no valid tags remain after normalization
+     */
     public AccountNote addNote(
             long accountId,
             long employeeId,
@@ -156,14 +233,36 @@ public class EmployeeService {
         return savedNote;
     }
 
+    /**
+     * Retrieves all notes for a given bank account.
+     *
+     * @param accountId target bank account ID
+     * @return list of {AccountNote} entries for the account
+     */
     public List<AccountNote> viewNotesForAccount(long accountId) {
         return noteService.viewNotesForAccount(accountId);
     }
 
+    /**
+     * Filters notes for a specific account using a {NoteFilter}.
+     *
+     * @param accountId target bank account ID
+     * @param filter    filtering criteria for tags, author, and date bounds
+     * @return matching {AccountNote} entries
+     */
     public List<AccountNote> filterNotes(long accountId, NoteFilter filter) {
         return noteService.filterNotes(accountId, filter);
     }
 
+    /**
+     * Normalizes input tags and searches notes on a single account or across all accounts.
+     *
+     * @param tags      raw tag strings to normalize and match
+     * @param matchAll  {true} to require all normalized tags; {false} for any match
+     * @param accountId optional bank account ID to scope the search, or {null} for all accounts
+     * @return matching {AccountNote} entries
+     * @throws IllegalArgumentException if no valid tags remain after normalization
+     */
     public List<AccountNote> searchNotesByTags(List<String> tags, boolean matchAll, Long accountId) {
         List<String> tagList = normalizeTags(tags);
         if (tagList.isEmpty()) {
@@ -172,22 +271,49 @@ public class EmployeeService {
         return noteService.searchNotesByTags(tagList, matchAll, accountId);
     }
 
+    /**
+     * Returns account IDs that currently have open suspicious-activity flags.
+     *
+     * @return list of account IDs with open suspicious flags
+     */
     public List<Long> getAccountsWithOpenSuspiciousFlags() {
         return noteService.getAccountsWithOpenSuspiciousFlags();
     }
 
+    /**
+     * Returns the predefined list of suggested note tags.
+     *
+     * @return list of suggested tag names
+     */
     public List<String> getSuggestedTags() {
         return SUGGESTED_TAGS;
     }
 
+    /**
+     * Returns all distinct normalized tags present across stored notes.
+     *
+     * @return set of distinct tag names
+     */
     public Set<String> findDistinctTags() {
         return noteService.findDistinctTags();
     }
 
+    /**
+     * Retrieves audit activity logs associated with a bank account.
+     *
+     * @param accountId target bank account ID
+     * @return list of {ActivityLog} entries for the account
+     */
     public List<ActivityLog> viewLogsForAccount(long accountId) {
         return logService.viewLogsForAccount(accountId);
     }
 
+    /**
+     * Filters audit activity logs using a {LogFilter}.
+     *
+     * @param filter filtering criteria for employee, action, account, and date bounds
+     * @return matching {ActivityLog} entries
+     */
     public List<ActivityLog> filterLogs(LogFilter filter) {
         return logService.filterLogs(filter);
     }
