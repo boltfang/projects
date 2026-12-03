@@ -3,7 +3,6 @@ package DAO.impl;
 import DAO.BankAccountDAO;
 import Models.BankAccount;
 import Util.ConnectionUtil;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -181,7 +180,7 @@ public class BankAccountDAOImpl implements BankAccountDAO {
         return new BankAccount(
                 result.getInt("account_id"),
                 result.getInt("customer_id"),
-                result.getString("account_type"),
+                result.getString("account_Number"),
                 result.getString("account_type"),
                 result.getDouble("balance"),
                 result.getString("status")
